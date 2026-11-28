@@ -21,6 +21,7 @@ public partial class MainWindow : Window
     private int _fixtureCount = 5;
     private int _markerCount;
     private byte _masterDimmer = 255;
+    private bool _updatingTransport;
 
     public MainWindow()
     {
@@ -33,6 +34,7 @@ public partial class MainWindow : Window
             FixtureLibrary.Create("Wash", 50),
             FixtureLibrary.Create("Strobe", 70)
         });
+        RenderFixtures();
         _output.ConnectAsync().GetAwaiter().GetResult();
         _output.FrameSent += (_, frame) => Dispatcher.Invoke(() =>
             PlaybackStatus.Text = $"DMX SIMULATOR · Universe {frame.Universe} · 512 каналов");
@@ -46,6 +48,12 @@ public partial class MainWindow : Window
     {
         if (!_audio.IsLoaded) return;
         _timeline.Update(_audio.Position, _project.Cues);
+        _updatingTransport = true;
+        PositionSlider.Maximum = Math.Max(1, _audio.Duration.TotalSeconds);
+        PositionSlider.Value = Math.Clamp(_audio.Position.TotalSeconds, 0, PositionSlider.Maximum);
+        CurrentTimeLabel.Text = _audio.Position.ToString(@"mm\:ss");
+        DurationLabel.Text = _audio.Duration.ToString(@"mm\:ss");
+        _updatingTransport = false;
         Title = $"LIGHT STUDIO — {_audio.Position.ToString(@"mm\:ss")} / {_audio.Duration.ToString(@"mm\:ss")}";
     }
 
@@ -68,18 +76,45 @@ public partial class MainWindow : Window
         var fixture = FixtureLibrary.Create("RGB", 1 + ((_fixtureCount - 1) * 4));
         fixture.Name = $"LED PAR {_fixtureCount:00}";
         _project.Fixtures.Add(fixture);
-        var button = new Button { Content = fixture.Name, Height = 76, Margin = new Thickness(4) };
-        button.Click += Fixture_Click;
-        FixtureGrid.Children.Add(button);
+        RenderFixtures();
+    }
+
+
+    private void RenderFixtures()
+    {
+        FixtureGrid.Children.Clear();
+        foreach (var fixture in _project.Fixtures)
+        {
+            var button = new Button
+            {
+                Content = $"{fixture.Name}\\n{fixture.Type} · DMX {fixture.StartAddress}",
+                Height = 76,
+                Margin = new Thickness(4),
+                Tag = fixture.Id,
+                Background = fixture.Dimmer > 0
+                    ? new SolidColorBrush(Color.FromRgb(255, 106, 42))
+                    : new SolidColorBrush(Color.FromRgb(41, 47, 57))
+            };
+            button.Click += Fixture_Click;
+            FixtureGrid.Children.Add(button);
+        }
+    }
+
+    private void PositionSlider_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_updatingTransport || !_audio.IsLoaded) return;
+        _audio.Seek(TimeSpan.FromSeconds(e.NewValue));
+        _timeline.Reset();
+        _timeline.Update(_audio.Position, _project.Cues);
+        CurrentTimeLabel.Text = _audio.Position.ToString(@"mm\\:ss");
     }
 
     private void Fixture_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button button) return;
-        var index = FixtureGrid.Children.IndexOf(button);
-        if (index < 0 || index >= _project.Fixtures.Count) return;
-
-        var fixture = _project.Fixtures[index];
+        if (button.Tag is not Guid fixtureId) return;
+        var fixture = _project.Fixtures.FirstOrDefault(x => x.Id == fixtureId);
+        if (fixture is null) return;
         var isOn = button.Background.ToString() != "#FFFF6A2A";
         button.Background = isOn
             ? new SolidColorBrush(Color.FromRgb(255, 106, 42))
@@ -203,6 +238,7 @@ public partial class MainWindow : Window
             _project.Bpm = loaded.Bpm;
             _project.Fixtures = loaded.Fixtures;
             _project.Cues = loaded.Cues;
+            RenderFixtures();
             _timeline.Reset();
             _markerCount = 0;
             MarkerPanel.Children.Clear();
@@ -219,6 +255,8 @@ public partial class MainWindow : Window
             {
                 _audio.Load(_project.AudioFile);
                 AudioLabel.Text = System.IO.Path.GetFileName(_project.AudioFile);
+                _updatingTransport = true; PositionSlider.Maximum = Math.Max(1, _audio.Duration.TotalSeconds); PositionSlider.Value = 0; _updatingTransport = false;
+                DurationLabel.Text = _audio.Duration.ToString(@"mm\\:ss"); CurrentTimeLabel.Text = "00:00";
             }
             MessageBox.Show("Проект загружен.", "LIGHT STUDIO");
         }
