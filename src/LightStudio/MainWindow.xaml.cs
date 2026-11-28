@@ -273,7 +273,7 @@ public partial class MainWindow : Window
 
             var jump = new Button
             {
-                Content = $"{TimeSpan.FromSeconds(cue.TimeSeconds).ToString(@"mm\\:ss")}   ·   {cue.Name}   ·   {cue.Action}",
+                Content = $"{TimeSpan.FromSeconds(cue.TimeSeconds).ToString(@"mm\:ss")}   ·   {cue.Name}   ·   {cue.Action}",
                 HorizontalContentAlignment = HorizontalAlignment.Left,
                 Background = new SolidColorBrush(Color.FromRgb(41, 47, 57)),
                 Tag = cue.Id
@@ -285,7 +285,7 @@ public partial class MainWindow : Window
                 _updatingTransport = true;
                 PositionSlider.Value = Math.Clamp(cue.TimeSeconds, 0, PositionSlider.Maximum);
                 _updatingTransport = false;
-                CurrentTimeLabel.Text = TimeSpan.FromSeconds(cue.TimeSeconds).ToString(@"mm\\:ss");
+                CurrentTimeLabel.Text = TimeSpan.FromSeconds(cue.TimeSeconds).ToString(@"mm\:ss");
             };
             row.Children.Add(jump);
             MarkerPanel.Children.Add(row);
