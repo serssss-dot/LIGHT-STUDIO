@@ -19,6 +19,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromMilliseconds(30) };
     private int _fixtureCount = 5;
     private int _markerCount;
+    private byte _masterDimmer = 255;
 
     public MainWindow()
     {
@@ -78,6 +79,7 @@ public partial class MainWindow : Window
     private void MasterSlider_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (MasterValue is not null) MasterValue.Text = $"{(int)e.NewValue}%";
+        _masterDimmer = (byte)Math.Clamp((int)(e.NewValue * 2.55), 0, 255);
     }
 
     private void Blackout_Click(object sender, RoutedEventArgs e)
@@ -184,4 +186,15 @@ public partial class MainWindow : Window
         }
         catch (Exception ex) { MessageBox.Show(ex.Message, "Ошибка открытия", MessageBoxButton.OK, MessageBoxImage.Error); }
     }
+    private void AddCue(string name, byte r, byte g, byte b, byte dimmer)
+    {
+        var cue = new TimelineCue { TimeSeconds = _audio.IsLoaded ? _audio.Position.TotalSeconds : 0, Name = name, Action = name, Red = r, Green = g, Blue = b, Dimmer = dimmer };
+        _project.Cues.Add(cue);
+        MarkerPanel.Children.Add(new TextBlock { Text = $"{TimeSpan.FromSeconds(cue.TimeSeconds):mm\\:ss} · {cue.Name}", Foreground = Brushes.White, Margin = new Thickness(4) });
+        PlaybackStatus.Text = $"Добавлена команда: {name}";
+    }
+    private void CueWhite_Click(object sender, RoutedEventArgs e) => AddCue("Белый", 255, 255, 255, _masterDimmer);
+    private void CueRed_Click(object sender, RoutedEventArgs e) => AddCue("Красный", 255, 0, 0, _masterDimmer);
+    private void CueBlue_Click(object sender, RoutedEventArgs e) => AddCue("Синий", 0, 0, 255, _masterDimmer);
+    private void CueBlackout_Click(object sender, RoutedEventArgs e) => AddCue("Blackout", 0, 0, 0, 0);
 }
