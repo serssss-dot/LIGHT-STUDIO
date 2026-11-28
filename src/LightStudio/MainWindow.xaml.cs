@@ -46,7 +46,7 @@ public partial class MainWindow : Window
     {
         if (!_audio.IsLoaded) return;
         _timeline.Update(_audio.Position, _project.Cues);
-        Title = $"LIGHT STUDIO — {_audio.Position.ToString(@"mm\\:ss")} / {_audio.Duration.ToString(@"mm\\:ss")}";
+        Title = $"LIGHT STUDIO — {_audio.Position.ToString(@"mm\:ss")} / {_audio.Duration.ToString(@"mm\:ss")}";
     }
 
     private async void Timeline_CueReached(object? sender, TimelineCue cue)
@@ -145,7 +145,7 @@ public partial class MainWindow : Window
             _audio.Load(dialog.FileName);
             _project.AudioFile = dialog.FileName;
             _timeline.Reset();
-            AudioLabel.Text = $"{System.IO.Path.GetFileName(dialog.FileName)}  ·  {_audio.Duration.ToString(@"mm\\:ss")}";
+            AudioLabel.Text = $"{System.IO.Path.GetFileName(dialog.FileName)}  ·  {_audio.Duration.ToString(@"mm\:ss")}";
         }
         catch (Exception ex) { MessageBox.Show(ex.Message, "Не удалось открыть аудио", MessageBoxButton.OK, MessageBoxImage.Error); }
     }
@@ -179,7 +179,7 @@ public partial class MainWindow : Window
             Background = new SolidColorBrush(Color.FromRgb(255, 106, 42)),
             CornerRadius = new CornerRadius(3), Padding = new Thickness(8, 6, 8, 6),
             Margin = new Thickness(0, 4, 0, 4),
-            Child = new TextBlock { Text = $"{TimeSpan.FromSeconds(cue.TimeSeconds).ToString(@"mm\\:ss")}  ·  {cue.Name}  ·  Цветовая команда" }
+            Child = new TextBlock { Text = $"{TimeSpan.FromSeconds(cue.TimeSeconds).ToString(@"mm\:ss")}  ·  {cue.Name}  ·  Цветовая команда" }
         });
     }
 
@@ -211,7 +211,7 @@ public partial class MainWindow : Window
                 _markerCount++;
                 MarkerPanel.Children.Add(new TextBlock
                 {
-                    Text = $"{TimeSpan.FromSeconds(cue.TimeSeconds).ToString(@"mm\\:ss")}  ·  {cue.Name}",
+                    Text = $"{TimeSpan.FromSeconds(cue.TimeSeconds).ToString(@"mm\:ss")}  ·  {cue.Name}",
                     Foreground = Brushes.White, Margin = new Thickness(4)
                 });
             }
