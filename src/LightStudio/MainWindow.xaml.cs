@@ -34,6 +34,8 @@ public partial class MainWindow : Window
             FixtureLibrary.Create("Strobe", 70)
         });
         _output.ConnectAsync().GetAwaiter().GetResult();
+        _output.FrameSent += (_, frame) => Dispatcher.Invoke(() =>
+            PlaybackStatus.Text = $"DMX SIMULATOR · Universe {frame.Universe} · 512 каналов");
         _timeline.CueReached += Timeline_CueReached;
         _clock.Tick += Clock_Tick;
         _clock.Start();
@@ -49,6 +51,7 @@ public partial class MainWindow : Window
 
     private async void Timeline_CueReached(object? sender, TimelineCue cue)
     {
+        PlaybackStatus.Text = $"СРАБОТАЛО: {cue.Name} · {TimeSpan.FromSeconds(cue.TimeSeconds):mm\\:ss}";
         foreach (var fixture in _project.Fixtures)
         {
             fixture.Red = cue.Red; fixture.Green = cue.Green; fixture.Blue = cue.Blue;
@@ -88,6 +91,7 @@ public partial class MainWindow : Window
         MasterSlider.Value = 0;
         _universe.Clear();
         _ = _output.SendAsync(1, _universe.Snapshot());
+        PlaybackStatus.Text = "BLACKOUT · ВСЕ КАНАЛЫ 0";
     }
 
     private void Scene_Click(object sender, RoutedEventArgs e)
@@ -116,7 +120,7 @@ public partial class MainWindow : Window
 
     private void Play_Click(object sender, RoutedEventArgs e)
     {
-        try { _audio.Play(); }
+        try { _audio.Play(); PlaybackStatus.Text = "ВОСПРОИЗВЕДЕНИЕ"; }
         catch (Exception ex) { MessageBox.Show(ex.Message, "LIGHT STUDIO", MessageBoxButton.OK, MessageBoxImage.Information); }
     }
 
@@ -124,6 +128,7 @@ public partial class MainWindow : Window
     {
         _audio.Stop();
         _timeline.Reset();
+        PlaybackStatus.Text = "ОСТАНОВЛЕНО";
         Title = "LIGHT STUDIO";
     }
 
