@@ -9,7 +9,7 @@ public sealed class ShowProject
     public List<TimelineCue> Cues { get; set; } = [];
 }
 
-public sealed class TimelineCue
+public sealed class TimelineCue : EventArgs
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public double TimeSeconds { get; set; }
