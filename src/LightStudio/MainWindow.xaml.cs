@@ -1,28 +1,68 @@
+using LightStudio.Models;
+using LightStudio.Services;
 using Microsoft.Win32;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Threading;
 
 namespace LightStudio;
 
 public partial class MainWindow : Window
 {
+    private readonly AudioEngine _audio = new();
+    private readonly ProjectStore _store = new();
+    private readonly DmxUniverse _universe = new();
+    private readonly SimulatorOutput _output = new();
+    private readonly TimelineEngine _timeline = new();
+    private readonly ShowProject _project = new();
+    private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromMilliseconds(30) };
     private int _fixtureCount = 5;
     private int _markerCount;
 
     public MainWindow()
     {
         InitializeComponent();
+        _project.Fixtures.AddRange(new[]
+        {
+            FixtureLibrary.Create("Moving Head", 1),
+            FixtureLibrary.Create("RGB", 20),
+            FixtureLibrary.Create("Beam", 30),
+            FixtureLibrary.Create("Wash", 50),
+            FixtureLibrary.Create("Strobe", 70)
+        });
+        _output.ConnectAsync().GetAwaiter().GetResult();
+        _timeline.CueReached += Timeline_CueReached;
+        _clock.Tick += Clock_Tick;
+        _clock.Start();
+        Closed += (_, _) => { _clock.Stop(); _audio.Dispose(); _output.Dispose(); };
+    }
+
+    private void Clock_Tick(object? sender, EventArgs e)
+    {
+        if (!_audio.IsLoaded) return;
+        _timeline.Update(_audio.Position, _project.Cues);
+        Title = $"LIGHT STUDIO — {_audio.Position:mm\\:ss} / {_audio.Duration:mm\\:ss}";
+    }
+
+    private async void Timeline_CueReached(object? sender, TimelineCue cue)
+    {
+        foreach (var fixture in _project.Fixtures)
+        {
+            fixture.Red = cue.Red; fixture.Green = cue.Green; fixture.Blue = cue.Blue;
+            fixture.Dimmer = cue.Dimmer;
+            try { _universe.Apply(fixture); } catch (InvalidOperationException) { }
+        }
+        try { await _output.SendAsync(1, _universe.Snapshot()); } catch (InvalidOperationException) { }
     }
 
     private void AddFixture_Click(object sender, RoutedEventArgs e)
     {
         _fixtureCount++;
-        var button = new Button
-        {
-            Content = $"LED PAR {_fixtureCount:00}",
-            Height = 76,
-            Margin = new Thickness(4)
-        };
+        var fixture = FixtureLibrary.Create("RGB", 1 + ((_fixtureCount - 1) * 4));
+        fixture.Name = $"LED PAR {_fixtureCount:00}";
+        _project.Fixtures.Add(fixture);
+        var button = new Button { Content = fixture.Name, Height = 76, Margin = new Thickness(4) };
         button.Click += Fixture_Click;
         FixtureGrid.Children.Add(button);
     }
@@ -31,26 +71,26 @@ public partial class MainWindow : Window
     {
         if (sender is Button button)
             button.Background = button.Background.ToString() == "#FFFF6A2A"
-                ? new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(41, 47, 57))
-                : new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(255, 106, 42));
+                ? new SolidColorBrush(Color.FromRgb(41, 47, 57))
+                : new SolidColorBrush(Color.FromRgb(255, 106, 42));
     }
 
     private void MasterSlider_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
-        if (MasterValue is not null)
-            MasterValue.Text = $"{(int)e.NewValue}%";
+        if (MasterValue is not null) MasterValue.Text = $"{(int)e.NewValue}%";
     }
 
     private void Blackout_Click(object sender, RoutedEventArgs e)
     {
         MasterSlider.Value = 0;
+        _universe.Clear();
+        _ = _output.SendAsync(1, _universe.Snapshot());
     }
 
     private void Scene_Click(object sender, RoutedEventArgs e)
     {
         MasterSlider.Value = 100;
-        if (sender is Button button)
-            Title = $"LIGHT STUDIO — {button.Content}";
+        if (sender is Button button) Title = $"LIGHT STUDIO — {button.Content}";
     }
 
     private void OpenAudio_Click(object sender, RoutedEventArgs e)
@@ -58,29 +98,90 @@ public partial class MainWindow : Window
         var dialog = new OpenFileDialog
         {
             Title = "Выберите музыкальный файл",
-            Filter = "Аудио|*.mp3;*.wav;*.wma;*.m4a;*.aac|Все файлы|*.*"
+            Filter = "Аудио|*.mp3;*.wav;*.wma;*.m4a;*.aac;*.aiff|Все файлы|*.*"
         };
-        if (dialog.ShowDialog() == true)
-            AudioLabel.Text = System.IO.Path.GetFileName(dialog.FileName);
+        if (dialog.ShowDialog() != true) return;
+        try
+        {
+            _audio.Load(dialog.FileName);
+            _project.AudioFile = dialog.FileName;
+            _timeline.Reset();
+            AudioLabel.Text = $"{System.IO.Path.GetFileName(dialog.FileName)}  ·  {_audio.Duration:mm\\:ss}";
+        }
+        catch (Exception ex) { MessageBox.Show(ex.Message, "Не удалось открыть аудио", MessageBoxButton.OK, MessageBoxImage.Error); }
     }
 
-    private void Play_Click(object sender, RoutedEventArgs e) =>
-        MessageBox.Show("Аудиодвижок подключим на следующем этапе.", "LIGHT STUDIO");
+    private void Play_Click(object sender, RoutedEventArgs e)
+    {
+        try { _audio.Play(); }
+        catch (Exception ex) { MessageBox.Show(ex.Message, "LIGHT STUDIO", MessageBoxButton.OK, MessageBoxImage.Information); }
+    }
 
-    private void Stop_Click(object sender, RoutedEventArgs e) =>
+    private void Stop_Click(object sender, RoutedEventArgs e)
+    {
+        _audio.Stop();
+        _timeline.Reset();
         Title = "LIGHT STUDIO";
+    }
 
     private void AddMarker_Click(object sender, RoutedEventArgs e)
     {
         _markerCount++;
+        var cue = new TimelineCue
+        {
+            TimeSeconds = _audio.IsLoaded ? _audio.Position.TotalSeconds : 0,
+            Name = $"Маркер {_markerCount}",
+            Action = "Color"
+        };
+        _project.Cues.Add(cue);
         MarkerPanel.Children.Add(new Border
         {
-            Background = new System.Windows.Media.SolidColorBrush(
-                System.Windows.Media.Color.FromRgb(255, 106, 42)),
-            CornerRadius = new CornerRadius(3),
-            Padding = new Thickness(8, 6, 8, 6),
+            Background = new SolidColorBrush(Color.FromRgb(255, 106, 42)),
+            CornerRadius = new CornerRadius(3), Padding = new Thickness(8, 6, 8, 6),
             Margin = new Thickness(0, 4, 0, 4),
-            Child = new TextBlock { Text = $"Маркер {_markerCount}  ·  Действие не назначено" }
+            Child = new TextBlock { Text = $"{cue.TimeSeconds:mm\\:ss}  ·  {cue.Name}  ·  Цветовая команда" }
         });
+    }
+
+    private async void SaveProject_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new SaveFileDialog { Filter = "LIGHT STUDIO project|*.lightshow", FileName = "MyShow.lightshow" };
+        if (dialog.ShowDialog() != true) return;
+        try { await _store.SaveAsync(_project, dialog.FileName); MessageBox.Show("Проект сохранён.", "LIGHT STUDIO"); }
+        catch (Exception ex) { MessageBox.Show(ex.Message, "Ошибка сохранения", MessageBoxButton.OK, MessageBoxImage.Error); }
+    }
+
+    private async void LoadProject_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog { Filter = "LIGHT STUDIO project|*.lightshow" };
+        if (dialog.ShowDialog() != true) return;
+        try
+        {
+            var loaded = await _store.LoadAsync(dialog.FileName);
+            _project.Name = loaded.Name;
+            _project.AudioFile = loaded.AudioFile;
+            _project.Bpm = loaded.Bpm;
+            _project.Fixtures = loaded.Fixtures;
+            _project.Cues = loaded.Cues;
+            _timeline.Reset();
+            _markerCount = 0;
+            MarkerPanel.Children.Clear();
+            foreach (var cue in _project.Cues)
+            {
+                _markerCount++;
+                MarkerPanel.Children.Add(new TextBlock
+                {
+                    Text = $"{TimeSpan.FromSeconds(cue.TimeSeconds):mm\\:ss}  ·  {cue.Name}",
+                    Foreground = Brushes.White, Margin = new Thickness(4)
+                });
+            }
+            if (!string.IsNullOrWhiteSpace(_project.AudioFile) && File.Exists(_project.AudioFile))
+            {
+                _audio.Load(_project.AudioFile);
+                AudioLabel.Text = System.IO.Path.GetFileName(_project.AudioFile);
+            }
+            MessageBox.Show("Проект загружен.", "LIGHT STUDIO");
+        }
+        catch (Exception ex) { MessageBox.Show(ex.Message, "Ошибка открытия", MessageBoxButton.OK, MessageBoxImage.Error); }
     }
 }
