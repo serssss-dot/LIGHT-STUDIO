@@ -121,7 +121,7 @@ public partial class MainWindow : Window
         fixture.Red = isOn ? (byte)255 : (byte)0;
         fixture.Green = isOn ? (byte)255 : (byte)0;
         fixture.Blue = isOn ? (byte)255 : (byte)0;
-        fixture.Dimmer = isOn ? _masterDimmer : (byte)0;
+        fixture.Dimmer = isOn ? (byte)255 : (byte)0;
         SendCurrentFrame();
         PlaybackStatus.Text = $"{fixture.Name}: {(isOn ? "ВКЛ" : "ВЫКЛ")}";
     }
