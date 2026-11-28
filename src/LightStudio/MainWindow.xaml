@@ -159,6 +159,7 @@
 
         <DockPanel Grid.Row="2" Margin="4,14,4,0">
             <TextBlock Text="LIGHT STUDIO · EARLY BUILD" Foreground="#687383" FontSize="10"/>
+            <TextBlock x:Name="PlaybackStatus" DockPanel.Dock="Right" Text="Готов к работе" Foreground="#AEB6C2" FontSize="10" Margin="0,0,18,0"/>
             <TextBlock DockPanel.Dock="Right" Text="DMX ENGINE: SIMULATOR" Foreground="#687383" FontSize="10"/>
         </DockPanel>
     </Grid>
