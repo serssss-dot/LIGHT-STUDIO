@@ -74,16 +74,47 @@ public partial class MainWindow : Window
 
     private void Fixture_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is Button button)
-            button.Background = button.Background.ToString() == "#FFFF6A2A"
-                ? new SolidColorBrush(Color.FromRgb(41, 47, 57))
-                : new SolidColorBrush(Color.FromRgb(255, 106, 42));
+        if (sender is not Button button) return;
+        var index = FixtureGrid.Children.IndexOf(button);
+        if (index < 0 || index >= _project.Fixtures.Count) return;
+
+        var fixture = _project.Fixtures[index];
+        var isOn = button.Background.ToString() != "#FFFF6A2A";
+        button.Background = isOn
+            ? new SolidColorBrush(Color.FromRgb(255, 106, 42))
+            : new SolidColorBrush(Color.FromRgb(41, 47, 57));
+        fixture.Red = isOn ? (byte)255 : (byte)0;
+        fixture.Green = isOn ? (byte)255 : (byte)0;
+        fixture.Blue = isOn ? (byte)255 : (byte)0;
+        fixture.Dimmer = isOn ? _masterDimmer : (byte)0;
+        SendCurrentFrame();
+        PlaybackStatus.Text = $"{fixture.Name}: {(isOn ? "ВКЛ" : "ВЫКЛ")}";
     }
 
     private void MasterSlider_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
         if (MasterValue is not null) MasterValue.Text = $"{(int)e.NewValue}%";
         _masterDimmer = (byte)Math.Clamp((int)(e.NewValue * 2.55), 0, 255);
+        if (IsLoaded) SendCurrentFrame();
+    }
+
+    private void SendCurrentFrame()
+    {
+        _universe.Clear();
+        foreach (var fixture in _project.Fixtures)
+        {
+            var outputFixture = new Fixture
+            {
+                Id = fixture.Id, Name = fixture.Name, Type = fixture.Type,
+                Universe = fixture.Universe, StartAddress = fixture.StartAddress,
+                ChannelCount = fixture.ChannelCount, Enabled = fixture.Enabled,
+                Red = fixture.Red, Green = fixture.Green, Blue = fixture.Blue,
+                Dimmer = (byte)(fixture.Dimmer * _masterDimmer / 255)
+            };
+            try { _universe.Apply(outputFixture); }
+            catch (InvalidOperationException) { PlaybackStatus.Text = $"ОШИБКА АДРЕСА: {fixture.Name}"; }
+        }
+        _ = _output.SendAsync(1, _universe.Snapshot());
     }
 
     private void Blackout_Click(object sender, RoutedEventArgs e)
