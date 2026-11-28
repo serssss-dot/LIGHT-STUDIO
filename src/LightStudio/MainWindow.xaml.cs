@@ -87,7 +87,7 @@ public partial class MainWindow : Window
         {
             var button = new Button
             {
-                Content = $"{fixture.Name}\\n{fixture.Type} · DMX {fixture.StartAddress}",
+                Content = $"{fixture.Name}\n{fixture.Type} · DMX {fixture.StartAddress}",
                 Height = 76,
                 Margin = new Thickness(4),
                 Tag = fixture.Id,
