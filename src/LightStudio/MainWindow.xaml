@@ -140,13 +140,18 @@
                                 <Border Grid.Column="1" Background="#151A21" CornerRadius="4" Padding="10">
                                     <Grid>
                                         <Grid.RowDefinitions>
-                                            <RowDefinition Height="34"/>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
                                             <RowDefinition Height="*"/>
                                         </Grid.RowDefinitions>
-                                        <Canvas Background="#252D38">
-                                            <Line X1="0" Y1="0" X2="1000" Y2="0" Stroke="#566170" StrokeDashArray="2,4"/>
-                                        </Canvas>
-                                        <StackPanel Grid.Row="1" x:Name="MarkerPanel"/>
+                                        <DockPanel Margin="0,0,0,8">
+                                            <TextBlock x:Name="CurrentTimeLabel" Text="00:00" Foreground="#AEB6C2" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="DurationLabel" Text="00:00" Foreground="#AEB6C2" DockPanel.Dock="Right" VerticalAlignment="Center"/>
+                                        </DockPanel>
+                                        <Slider x:Name="PositionSlider" Grid.Row="1" Minimum="0" Maximum="1" Value="0" ValueChanged="PositionSlider_Changed" Margin="0,0,0,10"/>
+                                        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+                                            <StackPanel x:Name="MarkerPanel"/>
+                                        </ScrollViewer>
                                     </Grid>
                                 </Border>
                             </Grid>
