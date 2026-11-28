@@ -54,11 +54,12 @@ public partial class MainWindow : Window
         PlaybackStatus.Text = $"СРАБОТАЛО: {cue.Name} · {TimeSpan.FromSeconds(cue.TimeSeconds):mm\\:ss}";
         foreach (var fixture in _project.Fixtures)
         {
-            fixture.Red = cue.Red; fixture.Green = cue.Green; fixture.Blue = cue.Blue;
+            fixture.Red = cue.Red;
+            fixture.Green = cue.Green;
+            fixture.Blue = cue.Blue;
             fixture.Dimmer = cue.Dimmer;
-            try { _universe.Apply(fixture); } catch (InvalidOperationException) { }
         }
-        try { await _output.SendAsync(1, _universe.Snapshot()); } catch (InvalidOperationException) { }
+        SendCurrentFrame();
     }
 
     private void AddFixture_Click(object sender, RoutedEventArgs e)
