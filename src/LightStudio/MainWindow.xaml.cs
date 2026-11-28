@@ -106,7 +106,7 @@ public partial class MainWindow : Window
         _audio.Seek(TimeSpan.FromSeconds(e.NewValue));
         _timeline.Reset();
         _timeline.Update(_audio.Position, _project.Cues);
-        CurrentTimeLabel.Text = _audio.Position.ToString(@"mm\\:ss");
+        CurrentTimeLabel.Text = _audio.Position.ToString(@"mm\:ss");
     }
 
     private void Fixture_Click(object sender, RoutedEventArgs e)
@@ -256,7 +256,7 @@ public partial class MainWindow : Window
                 _audio.Load(_project.AudioFile);
                 AudioLabel.Text = System.IO.Path.GetFileName(_project.AudioFile);
                 _updatingTransport = true; PositionSlider.Maximum = Math.Max(1, _audio.Duration.TotalSeconds); PositionSlider.Value = 0; _updatingTransport = false;
-                DurationLabel.Text = _audio.Duration.ToString(@"mm\\:ss"); CurrentTimeLabel.Text = "00:00";
+                DurationLabel.Text = _audio.Duration.ToString(@"mm\:ss"); CurrentTimeLabel.Text = "00:00";
             }
             MessageBox.Show("Проект загружен.", "LIGHT STUDIO");
         }
