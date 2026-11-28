@@ -104,8 +104,7 @@ public partial class MainWindow : Window
     {
         if (_updatingTransport || !_audio.IsLoaded) return;
         _audio.Seek(TimeSpan.FromSeconds(e.NewValue));
-        _timeline.Reset();
-        _timeline.Update(_audio.Position, _project.Cues);
+        _timeline.Seek(_audio.Position, _project.Cues);
         CurrentTimeLabel.Text = _audio.Position.ToString(@"mm\:ss");
     }
 
@@ -281,7 +280,7 @@ public partial class MainWindow : Window
             jump.Click += (_, _) =>
             {
                 _audio.Seek(TimeSpan.FromSeconds(cue.TimeSeconds));
-                _timeline.Reset();
+                _timeline.Seek(TimeSpan.FromSeconds(cue.TimeSeconds), _project.Cues);
                 _updatingTransport = true;
                 PositionSlider.Value = Math.Clamp(cue.TimeSeconds, 0, PositionSlider.Maximum);
                 _updatingTransport = false;
