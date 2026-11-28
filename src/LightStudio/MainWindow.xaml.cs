@@ -209,13 +209,7 @@ public partial class MainWindow : Window
             Action = "Color"
         };
         _project.Cues.Add(cue);
-        MarkerPanel.Children.Add(new Border
-        {
-            Background = new SolidColorBrush(Color.FromRgb(255, 106, 42)),
-            CornerRadius = new CornerRadius(3), Padding = new Thickness(8, 6, 8, 6),
-            Margin = new Thickness(0, 4, 0, 4),
-            Child = new TextBlock { Text = $"{TimeSpan.FromSeconds(cue.TimeSeconds).ToString(@"mm\:ss")}  ·  {cue.Name}  ·  Цветовая команда" }
-        });
+        RenderCues();
     }
 
     private async void SaveProject_Click(object sender, RoutedEventArgs e)
@@ -240,17 +234,8 @@ public partial class MainWindow : Window
             _project.Cues = loaded.Cues;
             RenderFixtures();
             _timeline.Reset();
-            _markerCount = 0;
-            MarkerPanel.Children.Clear();
-            foreach (var cue in _project.Cues)
-            {
-                _markerCount++;
-                MarkerPanel.Children.Add(new TextBlock
-                {
-                    Text = $"{TimeSpan.FromSeconds(cue.TimeSeconds).ToString(@"mm\:ss")}  ·  {cue.Name}",
-                    Foreground = Brushes.White, Margin = new Thickness(4)
-                });
-            }
+            _markerCount = _project.Cues.Count;
+            RenderCues();
             if (!string.IsNullOrWhiteSpace(_project.AudioFile) && File.Exists(_project.AudioFile))
             {
                 _audio.Load(_project.AudioFile);
@@ -262,11 +247,56 @@ public partial class MainWindow : Window
         }
         catch (Exception ex) { MessageBox.Show(ex.Message, "Ошибка открытия", MessageBoxButton.OK, MessageBoxImage.Error); }
     }
+
+    private void RenderCues()
+    {
+        MarkerPanel.Children.Clear();
+        foreach (var cue in _project.Cues.OrderBy(x => x.TimeSeconds).ToList())
+        {
+            var row = new DockPanel { Margin = new Thickness(2, 3, 2, 3) };
+            var remove = new Button
+            {
+                Content = "УДАЛИТЬ",
+                Padding = new Thickness(8, 5, 8, 5),
+                Background = new SolidColorBrush(Color.FromRgb(92, 43, 43)),
+                Tag = cue.Id
+            };
+            remove.Click += (_, _) =>
+            {
+                _project.Cues.RemoveAll(x => x.Id == cue.Id);
+                _timeline.Reset();
+                RenderCues();
+                PlaybackStatus.Text = $"Удалена команда: {cue.Name}";
+            };
+            DockPanel.SetDock(remove, Dock.Right);
+            row.Children.Add(remove);
+
+            var jump = new Button
+            {
+                Content = $"{TimeSpan.FromSeconds(cue.TimeSeconds).ToString(@"mm\\:ss")}   ·   {cue.Name}   ·   {cue.Action}",
+                HorizontalContentAlignment = HorizontalAlignment.Left,
+                Background = new SolidColorBrush(Color.FromRgb(41, 47, 57)),
+                Tag = cue.Id
+            };
+            jump.Click += (_, _) =>
+            {
+                _audio.Seek(TimeSpan.FromSeconds(cue.TimeSeconds));
+                _timeline.Reset();
+                _updatingTransport = true;
+                PositionSlider.Value = Math.Clamp(cue.TimeSeconds, 0, PositionSlider.Maximum);
+                _updatingTransport = false;
+                CurrentTimeLabel.Text = TimeSpan.FromSeconds(cue.TimeSeconds).ToString(@"mm\\:ss");
+            };
+            row.Children.Add(jump);
+            MarkerPanel.Children.Add(row);
+        }
+    }
+
     private void AddCue(string name, byte r, byte g, byte b, byte dimmer)
     {
         var cue = new TimelineCue { TimeSeconds = _audio.IsLoaded ? _audio.Position.TotalSeconds : 0, Name = name, Action = name, Red = r, Green = g, Blue = b, Dimmer = dimmer };
         _project.Cues.Add(cue);
-        MarkerPanel.Children.Add(new TextBlock { Text = $"{TimeSpan.FromSeconds(cue.TimeSeconds):mm\\:ss} · {cue.Name}", Foreground = Brushes.White, Margin = new Thickness(4) });
+        RenderCues();
         PlaybackStatus.Text = $"Добавлена команда: {name}";
     }
     private void CueWhite_Click(object sender, RoutedEventArgs e) => AddCue("Белый", 255, 255, 255, _masterDimmer);
